@@ -1,0 +1,131 @@
+---
+title: "R Tip of the Day"
+subtitle: "tidyquant"
+author: "Cole Willardson"
+date: "December 15th 2026"
+format:
+  revealjs:
+    slide-number: true
+execute:
+  echo: true
+  message: false
+  warning: false
+---
+
+```{r}
+#| echo: false
+library(tidyverse)
+library(tidyquant)
+```
+
+
+## What is tidyquant?
+
+- Brings financial data and finance tool packages into the tidyverse
+- draws from the quantmod, TTR PerformanceAnalytics, and the xts packages.
+- Data comes back as a tibble!  so it works with tidyverse packages
+- Four main jobs:
+  - **Get** data: `tq_get()`
+  - **Transform**: `tq_transmute()`
+  - **Analyze**: `tq_performance()`
+  - **Plot**: `geom_ma()`, `geom_candlestick()` 
+
+
+## Without tidyquant
+
+``` r
+library(quantmod)
+
+getSymbols("AAPL", from = "2025-01-01", to = "2025-12-31")
+
+aapl <- data.frame(date = index(AAPL), coredata(AAPL))
+
+names(aapl) <- c("date", "open", "high", "low",
+                 "close", "volume", "adjusted")
+   
+#data still in data.frame form, needs to be tibble-fied                 
+```
+
+
+## With tidyquant
+
+```{r}
+aapl <- tq_get("AAPL", from = "2025-01-01", to = Sys.Date())
+
+head(aapl)
+```
+
+
+## Multiple Stocks at Once
+
+```{r}
+stocks <- tq_get(c("AAPL", "MSFT", "NVDA", "JPM"),
+                 from = "2025-01-01", to = Sys.Date())
+
+ggplot(stocks, aes(x = date, y = adjusted, color = symbol)) +
+  geom_line() +
+  facet_wrap(~ symbol, scales = "free_y") + # scales = "free_y" lets each stock graph have their own y axis tailored to its price range.
+  theme_tq() # tq has its own theme too. How cool.
+```
+
+
+## Calculating Returns
+
+```{r}
+returns <- 
+  stocks |>
+  group_by(symbol) |>
+  tq_transmute(select = adjusted, # sets column to calc returns on
+               mutate_fun = periodReturn, # from quantmod package, calculates return.
+               period = "monthly",  # frequency. could be daily, weekly, monthly, quarterly or yearly
+               col_rename = "monthly_return")# name this new column
+
+head(returns) # measured in % change
+```
+
+
+## Moving Averages
+
+```{r}
+aapl |>
+ggplot(aes(x = date, y = close)) +
+  geom_line() +
+  geom_ma(n = 50, color = "blue") + # from tq! n adjusts the window of the moving average
+  theme_tq()
+```
+
+
+## Candlestick Charts
+
+```{r}
+aapl |>
+  filter(date >= "2025-11-01") |>
+  ggplot(aes(x = date, y = close)) +
+  geom_candlestick(aes(open = open, high = high, low = low, close = close)) + # all these vars are req for a candlestick graph.
+  theme_tq()
+```
+
+
+## Measuring Performance
+
+```{r}
+returns |>
+  tq_performance(Ra = monthly_return, # set the col to analyze. Ra is return on asset. We set it to monthly_return (we built this earlier)
+                 performance_fun = table.AnnualizedReturns) # what performance metric to use? table.AnnualizedReturns comes from the PerformanceAnalytics package
+```
+
+
+## Summary
+
+- `tq_get()`: pull stock data as a tibble
+- `tq_transmute()`: calculate returns
+- `geom_ma()`, `geom_candlestick()`: finance charts in ggplot
+- `tq_performance()`: return tables
+
+## Other functionality
+
+- `tq_get()`: Can pull from Yahoo Finance, Federal Reserve Economic Data (FRED), Yahoo finance Japan, Nasdaq data link, and others.
+- `tq_transmute()`: has 70 + functions. to get a list, run `tq_transmute_fun_options()`
+- `tq_performance()`: can calculate risk, return, variability, and many others! run `tq_performance_fun_options()` to see the full list.
+
+[More about tidyquant](https://business-science.github.io/tidyquant/)
